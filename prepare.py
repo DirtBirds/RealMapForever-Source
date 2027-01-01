@@ -1,4 +1,4 @@
-"""Prepare editable RealMap Forever 1.0.0 sources from the two original downloads.
+"""Prepare editable RealMap Forever 1.1.0 and 1.0.0 sources from the two original downloads.
 Copyright 2026 Psyli and contributors. GPL-3.0-or-later. See LICENSE.
 """
 import argparse
@@ -11,7 +11,8 @@ import sys
 import tempfile
 from zipfile import ZipFile
 
-PLAYER = "ecfe660ee5f318469285d463d83b38981a638b31c19c5a17e4b5785a6c2c302b"
+ORIGINAL_PLAYER = "ecfe660ee5f318469285d463d83b38981a638b31c19c5a17e4b5785a6c2c302b"
+CURRENT_PLAYER = "bc7c7f49a5da3e34ffef113c4bf59ada30a48269bb7575f83237b5fe29cd8f16"
 REVISION = "c7a1e42db753db84758ac6df96cfd6ae036e9259"
 HERE = Path(__file__).resolve().parent
 VENDOR = b"RealMapForeverPathData"
@@ -66,13 +67,21 @@ def legacy(cave):
 
 def prepare(player, upstream, directory):
     with player.open("rb") as stream:
-        if hashlib.file_digest(stream, "sha256").hexdigest() != PLAYER:
-            raise ValueError("Use the unchanged RealMapForever-1.0.0.zip from CurseForge file 10713284.")
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    if digest not in (CURRENT_PLAYER, ORIGINAL_PLAYER):
+        raise ValueError("Use the unchanged 1.1.0 or 1.0.0 ZIP from RealMap Forever on CurseForge.")
     if directory == HERE or directory.is_relative_to(HERE):
         raise ValueError("Choose a fresh working directory outside this source folder.")
     directory.mkdir(parents=True, exist_ok=False)
     source = directory / 'Source'
     shutil.copytree(HERE / 'Source', source)
+    # Keep the original recipe intact for legacy ZIPs. Only the archive name changes.
+    if digest == CURRENT_PLAYER:
+        recipe = source / 'rebuild.py'
+        data = recipe.read_bytes()
+        if data.count(b'RealMapForever-1.0.0.zip') != 1:
+            raise ValueError('Unexpected build recipe')
+        recipe.write_bytes(data.replace(b'1.0.0', b'1.1.0'))
     vendor = source / 'upstream'
     with ZipFile(upstream) as z:
         for name, digest in UPSTREAM.items():
